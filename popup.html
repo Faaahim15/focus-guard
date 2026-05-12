@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FocusGuard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #161616;
+      --surface2: #1e1e1e;
+      --border: #282828;
+      --accent: #c8ff57;
+      --accent-dim: rgba(200,255,87,0.12);
+      --text: #f2f2f2;
+      --muted: #666;
+      --danger: #ff5f5f;
+      --danger-dim: rgba(255,95,95,0.12);
+    }
+
+    body {
+      width: 360px;
+      min-height: 480px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      overflow-x: hidden;
+    }
+
+    /* ─── Header ─── */
+    .header {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logo-icon {
+      width: 28px; height: 28px;
+      background: var(--accent);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: #000;
+    }
+    .logo-text {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+    .header-tabs {
+      display: flex;
+      gap: 2px;
+      background: var(--surface);
+      border-radius: 6px;
+      padding: 3px;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--surface2);
+      color: var(--text);
+    }
+
+    /* ─── Panels ─── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ─── Sites Panel ─── */
+    .add-bar {
+      display: flex;
+      gap: 8px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .add-bar input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .add-bar input::placeholder { color: var(--muted); }
+    .add-bar input:focus { border-color: var(--accent); }
+    .add-bar button {
+      background: var(--accent);
+      border: none;
+      border-radius: 6px;
+      color: #000;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 0 14px;
+      transition: opacity 0.15s;
+    }
+    .add-bar button:hover { opacity: 0.85; }
+
+    .sites-list {
+      overflow-y: auto;
+      max-height: 340px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--muted);
+    }
+    .empty-state .empty-icon { font-size: 2rem; margin-bottom: 12px; opacity: 0.4; }
+    .empty-state p { font-size: 12px; line-height: 1.6; }
+
+    .site-item {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+    .site-item:hover { background: var(--surface); }
+
+    .site-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 16px;
+    }
+
+    .site-toggle {
+      position: relative;
+      width: 34px; height: 18px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .site-toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--surface2);
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      transition: all 0.2s;
+    }
+    .toggle-thumb {
+      position: absolute;
+      top: 3px; left: 3px;
+      width: 10px; height: 10px;
+      background: var(--muted);
+      border-radius: 50%;
+      transition: all 0.2s;
+    }
+    .site-toggle input:checked ~ .toggle-track {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+    }
+    .site-toggle input:checked ~ .toggle-thumb {
+      background: var(--accent);
+      left: 19px;
+    }
+
+    .site-info { flex: 1; min-width: 0; }
+    .site-domain {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+    }
+    .site-meta {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .site-meta.active-now { color: var(--accent); }
+
+    .site-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      transition: all 0.15s;
+    }
+    .icon-btn:hover { background: var(--surface2); color: var(--text); }
+    .icon-btn.del:hover { color: var(--danger); }
+
+    /* Schedule rows inside a site */
+    .schedules-section {
+      padding: 0 16px 10px 58px;
+    }
+    .schedule-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .schedule-row .day-pills {
+      display: flex;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+    .day-pill {
+      font-family: 'DM Mono', monospace;
+      font-size: 9px;
+      padding: 2px 5px;
+      border-radius: 3px;
+      background: var(--surface2);
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+    .day-pill.on { background: var(--accent-dim); color: var(--accent); }
+    .schedule-time {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      margin-left: auto;
+      white-space: nowrap;
+    }
+    .remove-schedule {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .remove-schedule:hover { color: var(--danger); }
+
+    /* Add schedule form inside item */
+    .add-schedule-form {
+      padding: 0 16px 12px 58px;
+      display: none;
+    }
+    .add-schedule-form.open { display: block; }
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .days-picker {
+      display: flex;
+      gap: 3px;
+    }
+    .day-check-label {
+      cursor: pointer;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      padding: 3px 6px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .day-check-label input { display: none; }
+    .day-check-label:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+    .time-inputs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .time-inputs input[type=time] {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      padding: 5px 8px;
+      outline: none;
+      width: 96px;
+      color-scheme: dark;
+    }
+    .time-inputs input[type=time]:focus { border-color: var(--accent); }
+    .time-sep { color: var(--muted); font-size: 11px; }
+    .save-schedule-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: 5px;
+      color: #000;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 5px 12px;
+      transition: opacity 0.15s;
+    }
+    .save-schedule-btn:hover { opacity: 0.85; }
+    .cancel-schedule-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+      padding: 5px 10px;
+    }
+
+    /* ─── Schedule Tab ─── */
+    .schedule-overview {
+      padding: 16px;
+    }
+    .schedule-overview h3 {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .timeline-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tl-day {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      width: 28px;
+      flex-shrink: 0;
+    }
+    .tl-bar-wrap {
+      flex: 1;
+      height: 16px;
+      background: var(--surface);
+      border-radius: 3px;
+      position: relative;
+      overflow: hidden;
+    }
+    .tl-block {
+      position: absolute;
+      top: 0; bottom: 0;
+      background: var(--accent-dim);
+      border-left: 2px solid var(--accent);
+    }
+
+    /* ─── Status bar ─── */
+    .status-bar {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .status-dot.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .status-text { font-size: 11px; color: var(--muted); }
+    .status-count {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">🛡</div>
+    <span class="logo-text">FocusGuard</span>
+  </div>
+  <div class="header-tabs">
+    <button class="tab-btn active" data-tab="sites">Sites</button>
+    <button class="tab-btn" data-tab="schedule">Schedule</button>
+  </div>
+</div>
+
+<!-- Sites Panel -->
+<div class="panel active" id="panel-sites">
+  <div class="add-bar">
+    <input type="text" id="domain-input" placeholder="youtube.com" />
+    <button id="add-btn">+</button>
+  </div>
+  <div class="sites-list" id="sites-list">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">🚫</div>
+      <p>No sites blocked yet.<br/>Add a domain above to get started.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Schedule Overview Panel -->
+<div class="panel" id="panel-schedule">
+  <div class="schedule-overview">
+    <h3>Weekly Block Overview</h3>
+    <div class="timeline" id="timeline"></div>
+    <p style="margin-top:16px; font-size:11px; color:var(--muted); line-height:1.6;">
+      Add schedules to each site using the clock icon on the Sites tab. Sites without a schedule are blocked 24/7 when enabled.
+    </p>
+  </div>
+</div>
+
+<!-- Status Bar -->
+<div class="status-bar">
+  <div>
+    <span class="status-dot" id="status-dot"></span>
+    <span class="status-text" id="status-text">Loading…</span>
+  </div>
+  <span class="status-count" id="status-count"></span>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
